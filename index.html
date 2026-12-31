@@ -1,0 +1,1314 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>英単語1900 4択高速クイズ（東進風）</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'media',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'Noto Sans JP', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans JP', sans-serif;
+    }
+    .choice-btn {
+      transition: transform 0.08s ease, border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .choice-btn:active:not(:disabled) {
+      transform: scale(0.985);
+    }
+    @keyframes popIn {
+      from { opacity: 0; transform: translateY(6px) scale(0.99); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .pop-in {
+      animation: popIn 0.18s ease-out;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen antialiased selection:bg-rose-500 selection:text-white">
+  <!-- Non-blocking Toast / Message Box -->
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 hidden pointer-events-none">
+    <div id="toast-inner" class="px-4 py-2.5 rounded-xl bg-slate-900 text-white dark:bg-white dark:text-slate-900 text-sm font-semibold shadow-lg border border-slate-700/20 whitespace-nowrap"></div>
+  </div>
+
+  <!-- Top Header -->
+  <header class="sticky top-0 z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur border-b border-slate-200 dark:border-slate-800">
+    <div class="max-w-5xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-rose-600 to-orange-500 text-white font-black flex items-center justify-center shadow-sm">
+          19
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-extrabold tracking-tight leading-tight">
+            英単語1900 <span class="text-rose-600 dark:text-rose-400">4択道場</span>
+          </h1>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400">東進風・高速チェック＆復習アプリ</p>
+        </div>
+      </div>
+
+      <!-- Primary Mode Tabs -->
+      <nav class="flex items-center bg-slate-100 dark:bg-slate-800 p-1 rounded-xl" aria-label="モード切替">
+        <button id="tab-quiz" type="button" class="tab-btn px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold bg-rose-600 text-white shadow-sm">
+          4択クイズ
+        </button>
+        <button id="tab-flash" type="button" class="tab-btn px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">
+          カード
+        </button>
+        <button id="tab-list" type="button" class="tab-btn px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">
+          単語帳
+        </button>
+        <button id="tab-data" type="button" class="tab-btn px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">
+          JSON入出力
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="max-w-5xl mx-auto px-4 py-5 space-y-5">
+    <!-- Progress & Mastery Summary Bar -->
+    <section class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <div class="bg-white dark:bg-slate-900 rounded-2xl p-3.5 border border-slate-200 dark:border-slate-800">
+        <div class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">習得 (連続2回以上)</div>
+        <div class="mt-1 flex items-baseline gap-1.5">
+          <span id="stat-mastered" class="text-2xl font-extrabold text-emerald-600 dark:text-emerald-400">0</span>
+          <span id="stat-total" class="text-xs text-slate-400">/ 0</span>
+        </div>
+      </div>
+      <div class="bg-white dark:bg-slate-900 rounded-2xl p-3.5 border border-slate-200 dark:border-slate-800">
+        <div class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">確認中 (連続1回)</div>
+        <div class="mt-1 flex items-baseline gap-1.5">
+          <span id="stat-confirming" class="text-2xl font-extrabold text-sky-600 dark:text-sky-400">0</span>
+          <span class="text-xs text-slate-400">語</span>
+        </div>
+      </div>
+      <div class="bg-white dark:bg-slate-900 rounded-2xl p-3.5 border border-slate-200 dark:border-slate-800">
+        <div class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">セッション正答率</div>
+        <div class="mt-1 flex items-baseline gap-1.5">
+          <span id="stat-accuracy" class="text-2xl font-extrabold text-rose-600 dark:text-rose-400">--%</span>
+          <span id="stat-streak" class="text-xs font-semibold text-slate-500">連続 0</span>
+        </div>
+      </div>
+      <div class="bg-white dark:bg-slate-900 rounded-2xl p-3.5 border border-slate-200 dark:border-slate-800">
+        <div class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">経過時間</div>
+        <div class="mt-1 flex items-baseline justify-between gap-2">
+          <span id="stat-time" class="text-2xl font-extrabold tabular-nums">00:00</span>
+          <button id="btn-reset-progress" type="button" class="text-[11px] text-slate-400 hover:text-rose-600 underline shrink-0">記録リセット</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Stage & Quiz Controls -->
+    <section class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <label for="stage-select" class="text-xs font-bold text-slate-600 dark:text-slate-300">出題ステージ</label>
+          <select id="stage-select" class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-rose-500">
+            <option value="all">全収録語 (1〜1900)</option>
+            <option value="new">「新」マークのみ</option>
+            <option value="weak">苦手・要復習のみ</option>
+            <option value="unmastered">未習得のみ (連続0回)</option>
+            <option value="confirming">確認中のみ (連続1回)</option>
+            <option value="mastered">習得のみ (連続2回以上)</option>
+            <option value="custom">カスタム番号範囲</option>
+            <option value="1-100">1〜100</option>
+            <option value="101-200">101〜200</option>
+            <option value="201-300">201〜300</option>
+            <option value="301-400">301〜400</option>
+            <option value="401-500">401〜500</option>
+            <option value="501-600">501〜600</option>
+            <option value="601-700">601〜700</option>
+            <option value="701-800">701〜800</option>
+            <option value="801-900">801〜900</option>
+            <option value="901-1000">901〜1000</option>
+            <option value="1001-1100">1001〜1100</option>
+            <option value="1101-1200">1101〜1200</option>
+            <option value="1201-1300">1201〜1300</option>
+            <option value="1301-1400">1301〜1400</option>
+            <option value="1401-1500">1401〜1500</option>
+            <option value="1501-1600">1501〜1600</option>
+            <option value="1601-1700">1601〜1700</option>
+            <option value="1701-1800">1701〜1800</option>
+            <option value="1801-1900">1801〜1900</option>
+          </select>
+          <div id="custom-range-inputs" class="hidden inline-flex items-center gap-1.5 text-xs font-semibold">
+            <input id="range-start" type="number" min="1" max="1900" value="1" aria-label="開始番号" class="w-20 px-2.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 tabular-nums focus:outline-none focus:ring-2 focus:ring-rose-500" />
+            <span class="text-slate-400">〜</span>
+            <input id="range-end" type="number" min="1" max="1900" value="100" aria-label="終了番号" class="w-20 px-2.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 tabular-nums focus:outline-none focus:ring-2 focus:ring-rose-500" />
+            <button id="btn-apply-range" type="button" class="px-2.5 py-2 rounded-xl bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-slate-100 hover:bg-slate-300 dark:hover:bg-slate-600">
+              範囲適用
+            </button>
+          </div>
+          <div class="inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-0.5 border border-slate-200 dark:border-slate-700" role="group" aria-label="出題順">
+            <button id="order-sequential" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300">
+              順番通り
+            </button>
+            <button id="order-random" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-white dark:bg-slate-900 text-rose-600 dark:text-rose-400 shadow-xs">
+              ランダム
+            </button>
+          </div>
+          <span id="pool-count" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">0語</span>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-0.5 border border-slate-200 dark:border-slate-700">
+            <button id="dir-en-ja" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-white dark:bg-slate-900 text-rose-600 dark:text-rose-400 shadow-xs">
+              英 → 和
+            </button>
+            <button id="dir-ja-en" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300">
+              和 → 英
+            </button>
+          </div>
+          <label class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 cursor-pointer select-none px-2">
+            <input id="auto-speak" type="checkbox" checked class="rounded accent-rose-600" />
+            自動発音
+          </label>
+          <button id="btn-restart-stage" type="button" class="px-3 py-1.5 rounded-xl bg-slate-900 dark:bg-rose-600 text-white text-xs font-bold hover:opacity-90">
+            出題やり直し
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 1: 4-Choice Quiz (Primary) -->
+    <section id="view-quiz" class="space-y-4">
+      <div class="bg-white dark:bg-slate-900 rounded-3xl p-5 sm:p-7 border border-slate-200 dark:border-slate-800 shadow-sm space-y-5">
+        <!-- Question Meta -->
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span id="q-num" class="px-2.5 py-1 rounded-lg bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 text-xs font-extrabold tabular-nums">No. 1</span>
+            <span id="q-new-badge" class="hidden px-2 py-0.5 rounded-md bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300 text-xs font-extrabold">新</span>
+            <span id="q-mastery-badge" class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300 text-xs font-semibold">未習得</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span id="q-counter" class="text-xs font-semibold text-slate-500 tabular-nums">1 / 10</span>
+            <button id="btn-speak" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 text-xs font-bold hover:bg-rose-100">
+              <span>🔊</span>
+              <span>発音 (R)</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Prompt -->
+        <div class="text-center py-3 sm:py-5 space-y-2">
+          <div id="q-prompt" class="text-3xl sm:text-5xl font-black tracking-tight break-words">create</div>
+          <div id="q-subprompt" class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">最も適切な日本語訳を選ぼう</div>
+        </div>
+
+        <!-- 4 Choices -->
+        <div id="choices-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+
+        <!-- Wrong-Answer Feedback & 2.0s Countdown -->
+        <div id="feedback-box" class="hidden pop-in rounded-2xl p-4 border space-y-2.5 bg-rose-50/70 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-2">
+              <span id="fb-verdict" class="text-base font-black text-rose-700 dark:text-rose-300">不正解（未習得に戻りました）</span>
+              <span id="fb-word" class="text-sm font-bold text-slate-700 dark:text-slate-200"></span>
+              <span id="fb-countdown" class="px-2 py-0.5 rounded-full bg-rose-600 text-white text-[11px] font-extrabold tabular-nums">2.0s後に次へ</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="btn-toggle-weak" type="button" class="px-3 py-1.5 rounded-xl text-xs font-bold border border-amber-300 bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-200 dark:border-amber-700">
+                苦手登録
+              </button>
+              <button id="btn-next" type="button" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-rose-600 text-white hover:bg-rose-700 shadow-sm">
+                今すぐ次へ (Enter) →
+              </button>
+            </div>
+          </div>
+          <div id="fb-meaning" class="text-sm font-bold"></div>
+          <div id="fb-note" class="text-xs text-slate-600 dark:text-slate-300 bg-white/70 dark:bg-slate-950/50 rounded-xl p-2.5 border border-slate-200/70 dark:border-slate-800"></div>
+        </div>
+      </div>
+
+      <!-- Keyboard Shortcut Hint -->
+      <div class="text-center text-xs text-slate-500 dark:text-slate-400 flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
+        <span><kbd class="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800 font-mono">1</kbd>〜<kbd class="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800 font-mono">4</kbd> で解答</span>
+        <span><kbd class="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800 font-mono">Enter</kbd> / <kbd class="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800 font-mono">Space</kbd> で次へ</span>
+        <span><kbd class="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800 font-mono">R</kbd> で発音再生</span>
+      </div>
+    </section>
+
+    <!-- VIEW 2: Compact Flashcard -->
+    <section id="view-flash" class="hidden space-y-4">
+      <div class="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 border border-slate-200 dark:border-slate-800 text-center space-y-5">
+        <div class="flex items-center justify-between text-xs text-slate-500">
+          <span id="fc-meta" class="font-bold">No. 1</span>
+          <button id="fc-speak" type="button" class="px-3 py-1.5 rounded-xl bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 font-bold">🔊 発音</button>
+        </div>
+        <div id="fc-card" class="cursor-pointer select-none py-8 px-4 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-3">
+          <div id="fc-front" class="text-4xl font-black">create</div>
+          <div id="fc-back" class="hidden space-y-2 pop-in">
+            <div id="fc-meaning" class="text-xl font-bold text-rose-600 dark:text-rose-400"></div>
+            <div id="fc-note" class="text-xs text-slate-600 dark:text-slate-300"></div>
+          </div>
+          <div class="text-[11px] text-slate-400">タップで表面/裏面を切替</div>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-3">
+          <button id="fc-prev" type="button" class="px-4 py-2.5 rounded-xl bg-slate-200 dark:bg-slate-800 text-sm font-bold">← 前へ</button>
+          <button id="fc-mark-mastered" type="button" class="px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-bold">習得済みにする</button>
+          <button id="fc-next" type="button" class="px-4 py-2.5 rounded-xl bg-rose-600 text-white text-sm font-bold">次へ →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 3: Word List Lookup -->
+    <section id="view-list" class="hidden space-y-3">
+      <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+            <input id="list-search" type="search" placeholder="英単語・日本語訳・番号で検索..." class="w-full sm:w-64 px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-rose-500" />
+            <select id="list-range" aria-label="番号範囲フィルタ" class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-rose-500">
+              <option value="all">全番号 (1〜1900)</option>
+              <option value="1-100">1〜100</option>
+              <option value="101-200">101〜200</option>
+              <option value="201-300">201〜300</option>
+              <option value="301-400">301〜400</option>
+              <option value="401-500">401〜500</option>
+              <option value="501-600">501〜600</option>
+              <option value="601-700">601〜700</option>
+              <option value="701-800">701〜800</option>
+              <option value="801-900">801〜900</option>
+              <option value="901-1000">901〜1000</option>
+              <option value="1001-1900">1001〜1900</option>
+            </select>
+            <div class="inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-0.5 border border-slate-200 dark:border-slate-700" role="group" aria-label="習得状態フィルタ">
+              <button type="button" data-status-filter="all" class="list-filter-btn px-2.5 py-1.5 rounded-lg text-xs font-bold bg-white dark:bg-slate-900 text-rose-600 dark:text-rose-400">すべて</button>
+              <button type="button" data-status-filter="mastered" class="list-filter-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300">習得</button>
+              <button type="button" data-status-filter="confirming" class="list-filter-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300">確認中</button>
+              <button type="button" data-status-filter="unmastered" class="list-filter-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300">未習得</button>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="btn-quiz-filtered-status" type="button" class="px-3 py-1.5 rounded-xl bg-rose-600 text-white text-xs font-bold hover:bg-rose-700">この状態で4択</button>
+            <span id="list-count" class="text-xs font-semibold text-slate-500">0件</span>
+          </div>
+        </div>
+        <div class="overflow-x-auto max-h-[60vh]">
+          <table class="w-full text-left border-collapse text-sm">
+            <thead class="sticky top-0 bg-slate-100 dark:bg-slate-800 text-xs text-slate-600 dark:text-slate-300">
+              <tr>
+                <th class="py-2.5 px-3">No.</th>
+                <th class="py-2.5 px-3">英単語</th>
+                <th class="py-2.5 px-3">意味・備考</th>
+                <th class="py-2.5 px-3">状態 (連続)</th>
+                <th class="py-2.5 px-3">操作</th>
+              </tr>
+            </thead>
+            <tbody id="list-tbody" class="divide-y divide-slate-200 dark:divide-slate-800"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 4: JSON Import / Export -->
+    <section id="view-data" class="hidden space-y-3">
+      <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-extrabold">単語データ JSON インポート / エクスポート</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">形式: <code class="font-mono">[{"id":1,"word":"create","isNew":true,"meaning":"...","note":"..."}]</code></p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="btn-export-json" type="button" class="px-3 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-xs font-bold">JSONをコピー/DL</button>
+            <button id="btn-import-json" type="button" class="px-3 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold">JSONを反映</button>
+          </div>
+        </div>
+        <textarea id="json-textarea" rows="12" class="w-full p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-rose-500"></textarea>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // Embedded vocabulary dataset derived from PDF (No. 1 - 1900)
+    const INITIAL_WORDS = [
+      { id: 1, word: "create", isNew: true, meaning: "を創り出す; を引き起こす", note: "" },
+      { id: 2, word: "increase", isNew: false, meaning: "増加する; を増やす", note: "⇔ decrease ⇒ 223" },
+      { id: 3, word: "improve", isNew: false, meaning: "を向上させる; よくなる", note: "" },
+      { id: 4, word: "mean", isNew: true, meaning: "を意味する; (...する)つもりである", note: "(to do)" },
+      { id: 5, word: "own", isNew: true, meaning: "を所有している; (事実・罪など)を認める", note: "" },
+      { id: 6, word: "include", isNew: false, meaning: "を含む", note: "⇔ exclude ⇒ 1009" },
+      { id: 7, word: "consider", isNew: false, meaning: "を見なす; について考える", note: "" },
+      { id: 8, word: "allow", isNew: false, meaning: "を許す; を与える; (~を)考慮に入れる", note: "(for)" },
+      { id: 9, word: "suggest", isNew: false, meaning: "を提案する; を暗示する", note: "" },
+      { id: 10, word: "produce", isNew: false, meaning: "を生産する; を取り出す", note: "" },
+      { id: 11, word: "decide", isNew: true, meaning: "を決める; に決着をつける", note: "" },
+      { id: 12, word: "offer", isNew: false, meaning: "を提供する、申し出る", note: "" },
+      { id: 13, word: "require", isNew: false, meaning: "を要求する; を必要とする", note: "" },
+      { id: 14, word: "share", isNew: false, meaning: "を共有する; を分担する", note: "" },
+      { id: 15, word: "store", isNew: false, meaning: "を保存する; を蓄える", note: "" },
+      { id: 16, word: "tend", isNew: false, meaning: "傾向がある; を世話する", note: "" },
+      { id: 17, word: "concern", isNew: false, meaning: "心配している; (~に)関係する", note: "受身形 (with) / に関連する" },
+      { id: 18, word: "describe", isNew: false, meaning: "について述べる、を説明する", note: "" },
+      { id: 19, word: "involve", isNew: false, meaning: "を関与させる; を伴う", note: "" },
+      { id: 20, word: "reduce", isNew: false, meaning: "を減らす; を(~に)変える", note: "(to)" },
+      { id: 21, word: "design", isNew: true, meaning: "を設計する; を計画する", note: "" },
+      { id: 22, word: "force", isNew: false, meaning: "に強いる; を強要する", note: "" },
+      { id: 23, word: "limit", isNew: true, meaning: "を制限 [規制] する", note: "" },
+      { id: 24, word: "bear", isNew: false, meaning: "に耐える; を負う; を産む; (心に)抱く", note: "= endure ⇒ 824" },
+      { id: 25, word: "affect", isNew: false, meaning: "に影響を及ぼす; を感動させる", note: "≒ influence ⇒ 49" },
+      { id: 26, word: "deal", isNew: false, meaning: "を処理する; を商う; を分配する", note: "deal with / deal in" },
+      { id: 27, word: "avoid", isNew: false, meaning: "を避ける", note: "" },
+      { id: 28, word: "relate", isNew: false, meaning: "を関連づける; (~に)関連する", note: "(to)" },
+      { id: 29, word: "realize", isNew: false, meaning: "に気づく; を実現する", note: "" },
+      { id: 30, word: "encourage", isNew: false, meaning: "を奨励する; を励ます", note: "⇔ discourage ⇒ 706" },
+      { id: 31, word: "compare", isNew: false, meaning: "を比較する; を(~に)たとえる", note: "(to)" },
+      { id: 32, word: "measure", isNew: true, meaning: "を測る; を(比較して)評価する", note: "" },
+      { id: 33, word: "exist", isNew: false, meaning: "存在する; 生存する", note: "" },
+      { id: 34, word: "mark", isNew: true, meaning: "に印をつける; を(記号で)示す; に汚れをつける", note: "" },
+      { id: 35, word: "challenge", isNew: false, meaning: "に異議を唱える; (人)に挑む", note: "" },
+      { id: 41, word: "idea", isNew: true, meaning: "考え、思いつき; 理解; 見解; 概念", note: "" },
+      { id: 45, word: "research", isNew: true, meaning: "(~についての)研究、調査", note: "(into / on / in)" },
+      { id: 48, word: "effect", isNew: false, meaning: "影響、効果; 結果", note: "⇔ cause ⇒ 46" },
+      { id: 51, word: "environment", isNew: false, meaning: "環境", note: "≒ surroundings" },
+      { id: 58, word: "knowledge", isNew: true, meaning: "知識; 知っていること; 認識", note: "" },
+      { id: 76, word: "community", isNew: true, meaning: "(共同)社会、〜界; 地域社会; 地域住民", note: "" },
+      { id: 77, word: "technology", isNew: true, meaning: "科学技術; 応用技術", note: "" },
+      { id: 79, word: "appropriate", isNew: false, meaning: "(~に)適切な", note: "(for / to)" },
+      { id: 91, word: "physical", isNew: false, meaning: "身体の; 物質的な; 物理学の", note: "⇔ mental ⇒ 183" },
+      { id: 105, word: "imagine", isNew: true, meaning: "(を)想像する; (を)推測する", note: "" },
+      { id: 107, word: "solve", isNew: true, meaning: "を解く、解明する; (困難など)を解決する", note: "" },
+      { id: 118, word: "achieve", isNew: true, meaning: "を達成する; を成し遂げる", note: "" },
+      { id: 127, word: "apply", isNew: true, meaning: "を適用 [応用] する; 申し込む", note: "(to / in)" },
+      { id: 137, word: "prevent", isNew: false, meaning: "妨げる; を防ぐ", note: "" },
+      { id: 141, word: "opportunity", isNew: false, meaning: "機会", note: "≒ chance" },
+      { id: 157, word: "character", isNew: true, meaning: "性格、個性; 特徴; 登場人物; 文字", note: "" },
+      { id: 161, word: "impact", isNew: true, meaning: "影響; (激しい)衝突; 衝撃(力)", note: "" },
+      { id: 185, word: "significant", isNew: false, meaning: "重要な、重大な; 意義深い", note: "" },
+      { id: 186, word: "essential", isNew: false, meaning: "(~に)必要不可欠な; 本質的な", note: "(to / for)" },
+      { id: 199, word: "necessary", isNew: false, meaning: "必要な", note: "≒ essential → 186" },
+      { id: 201, word: "identify", isNew: false, meaning: "を特定する; を(~と)同一視する", note: "(with)" },
+      { id: 213, word: "promote", isNew: false, meaning: "を促進する; 昇進する", note: "" },
+      { id: 223, word: "decrease", isNew: false, meaning: "減少する; を減らす", note: "⇔ increase → 2" },
+      { id: 228, word: "contribute", isNew: false, meaning: "貢献する、一因となる; を寄付する", note: "" },
+      { id: 240, word: "concept", isNew: true, meaning: "概念; 考え; コンセプト", note: "" },
+      { id: 263, word: "context", isNew: false, meaning: "状況、背景; 文脈", note: "" },
+      { id: 268, word: "balance", isNew: true, meaning: "均衡、バランス; 平衡; 残高", note: "" },
+      { id: 281, word: "efficient", isNew: false, meaning: "効率的な; 有能な", note: "" },
+      { id: 299, word: "urban", isNew: false, meaning: "都市の; 都会的な", note: "⇔ rural ⇒ 387" },
+      { id: 300, word: "whereas", isNew: true, meaning: "〜するのに(対し)、〜する一方", note: "" },
+      { id: 301, word: "predict", isNew: false, meaning: "を予言 [予測] する", note: "" },
+      { id: 315, word: "acquire", isNew: false, meaning: "を得る; を習得する", note: "" },
+      { id: 324, word: "convince", isNew: false, meaning: "を納得 [確信] させる", note: "" },
+      { id: 340, word: "appreciate", isNew: false, meaning: "を正当に評価する; を鑑賞する; を感謝する", note: "" },
+      { id: 344, word: "phenomenon", isNew: false, meaning: "現象", note: "" },
+      { id: 363, word: "analysis", isNew: false, meaning: "分析(結果)", note: "⇔ synthesis → 1868" },
+      { id: 387, word: "rural", isNew: false, meaning: "田舎の、田園の", note: "⇔ urban ⇒ 299" },
+      { id: 400, word: "nevertheless", isNew: false, meaning: "それにもかかわらず", note: "≒ nonetheless → 1000" },
+      { id: 401, word: "demonstrate", isNew: false, meaning: "を論証 [証明] する; デモをする", note: "" },
+      { id: 415, word: "encounter", isNew: false, meaning: "に遭遇する; に(思いがけず)出会う", note: "" },
+      { id: 422, word: "distinguish", isNew: false, meaning: "を区別する", note: "" },
+      { id: 456, word: "diversity", isNew: false, meaning: "多様性; 相違点", note: "" },
+      { id: 471, word: "quantity", isNew: false, meaning: "量; 分量", note: "⇔ quality ⇒ 69" },
+      { id: 483, word: "sufficient", isNew: false, meaning: "(~に; ...するのに)十分な", note: "(for; to do)" },
+      { id: 493, word: "superior", isNew: false, meaning: "よりすぐれた", note: "⇔ inferior ⇒ 1092" },
+      { id: 499, word: "crucial", isNew: false, meaning: "重要な", note: "" },
+      { id: 506, word: "overcome", isNew: false, meaning: "を克服する", note: "" },
+      { id: 510, word: "announce", isNew: true, meaning: "を発表 [公表] する、知らせる", note: "" },
+      { id: 519, word: "transform", isNew: false, meaning: "を変える; 変わる", note: "" },
+      { id: 542, word: "innovation", isNew: false, meaning: "革新; 新機軸", note: "" },
+      { id: 551, word: "democracy", isNew: true, meaning: "民主主義、民主政治; 民主国家", note: "" },
+      { id: 586, word: "abstract", isNew: false, meaning: "抽象的な", note: "⇔ concrete ⇒ 783" },
+      { id: 603, word: "enhance", isNew: false, meaning: "(価値など)を高める、増す", note: "" },
+      { id: 613, word: "persuade", isNew: false, meaning: "を説得する; に確信させる", note: "" },
+      { id: 627, word: "cope", isNew: false, meaning: "うまく処理する", note: "" },
+      { id: 653, word: "minimum", isNew: false, meaning: "最小限度", note: "⇔ maximum → 965" },
+      { id: 680, word: "internal", isNew: false, meaning: "内部の; 国内の; 内面的な", note: "⇔ external → 989" },
+      { id: 684, word: "sophisticated", isNew: false, meaning: "高性能の、精巧な; 洗練された", note: "" },
+      { id: 690, word: "permanent", isNew: false, meaning: "永続的な", note: "⇔ temporary → 793" },
+      { id: 706, word: "discourage", isNew: false, meaning: "にやる気をなくさせる; を落胆させる", note: "⇔ encourage ⇒ 30" },
+      { id: 717, word: "acknowledge", isNew: false, meaning: "(事実など)を認める; に謝意を表す", note: "≒ admit ⇒ 406" },
+      { id: 740, word: "accomplish", isNew: false, meaning: "を成し遂げる", note: "" },
+      { id: 768, word: "prejudice", isNew: true, meaning: "(~に対する)偏見", note: "(against) ≒ bias" },
+      { id: 783, word: "concrete", isNew: false, meaning: "具体的な; 有形の", note: "⇔ abstract → 586" },
+      { id: 793, word: "temporary", isNew: false, meaning: "一時的な", note: "⇔ permanent → 690" },
+      { id: 800, word: "via", isNew: true, meaning: "~経由で; ~の媒介で", note: "" },
+      { id: 824, word: "endure", isNew: false, meaning: "に耐える; (に)持ちこたえる", note: "≒ put up with" },
+      { id: 850, word: "soul", isNew: true, meaning: "精神; 魂、霊魂; 生気", note: "" },
+      { id: 878, word: "curriculum", isNew: true, meaning: "教育課程、カリキュラム", note: "" },
+      { id: 882, word: "optimistic", isNew: false, meaning: "楽観的な", note: "⇔ pessimistic → 1593" },
+      { id: 896, word: "inevitable", isNew: false, meaning: "避けられない", note: "" },
+      { id: 914, word: "trigger", isNew: false, meaning: "を引き起こす; のきっかけとなる", note: "" },
+      { id: 940, word: "fulfill", isNew: false, meaning: "を実現させる; を果たす; を満たす", note: "" },
+      { id: 965, word: "maximum", isNew: false, meaning: "最大限", note: "⇔ minimum 653" },
+      { id: 989, word: "external", isNew: false, meaning: "外部の; 対外的な", note: "⇔ internal ⇒ 680" },
+      { id: 995, word: "vulnerable", isNew: false, meaning: "(攻撃などに)弱い、もろい; 傷つきやすい", note: "" },
+      { id: 1000, word: "nonetheless", isNew: true, meaning: "それにもかかわらず、それでもなお", note: "≒ nevertheless" },
+      { id: 1009, word: "exclude", isNew: false, meaning: "を除外する", note: "⇔ include を含む" },
+      { id: 1013, word: "forbid", isNew: false, meaning: "を禁じる", note: "⇔ permit 許可する" },
+      { id: 1019, word: "highlight", isNew: true, meaning: "を目立たせる、強調する", note: "" },
+      { id: 1054, word: "ethic", isNew: true, meaning: "倫理、道徳; 倫理[道徳]規範", note: "" },
+      { id: 1066, word: "dilemma", isNew: true, meaning: "ジレンマ、板ばさみ", note: "" },
+      { id: 1078, word: "virtue", isNew: false, meaning: "美徳; 長所; 効能", note: "⇔ vice 悪" },
+      { id: 1083, word: "dynamic", isNew: false, meaning: "活動的な、精力的な; 動的な", note: "⇔ static 静的な" },
+      { id: 1092, word: "inferior", isNew: false, meaning: "より劣った", note: "⇔ superior よりすぐれた" },
+      { id: 1107, word: "reinforce", isNew: false, meaning: "を強化する; を補強する", note: "" },
+      { id: 1116, word: "conceal", isNew: false, meaning: "を隠す; を秘密にする", note: "≒ hide / ⇔ uncover ⇒ 1236" },
+      { id: 1120, word: "migrate", isNew: true, meaning: "移住する; (鳥などが)渡る", note: "" },
+      { id: 1141, word: "empathy", isNew: true, meaning: "感情移入、共感", note: "" },
+      { id: 1188, word: "vertical", isNew: false, meaning: "垂直の; 縦方向の", note: "⇔ horizontal 水平な" },
+      { id: 1198, word: "chronic", isNew: false, meaning: "慢性の; 長引く; 常習の", note: "⇔ acute ⇒ 1486" },
+      { id: 1199, word: "voluntary", isNew: false, meaning: "自発的な; 無償の", note: "⇔ compulsory → 1384" },
+      { id: 1205, word: "accelerate", isNew: false, meaning: "を加速させる、促進する; 加速する", note: "" },
+      { id: 1236, word: "uncover", isNew: false, meaning: "を暴く; を発掘する", note: "⇔ conceal ⇒ 1116" },
+      { id: 1237, word: "exploit", isNew: false, meaning: "を活用する; を搾取する、につけ込む", note: "" },
+      { id: 1273, word: "intuition", isNew: true, meaning: "直観(力)、直感", note: "" },
+      { id: 1285, word: "transparent", isNew: false, meaning: "透明な; 明快な", note: "" },
+      { id: 1300, word: "ongoing", isNew: true, meaning: "継続している、進行中の", note: "" },
+      { id: 1337, word: "descend", isNew: false, meaning: "(を)降りる; 受け継がれる", note: "⇔ ascend ⇒ 1839" },
+      { id: 1347, word: "agenda", isNew: true, meaning: "協議事項(リスト); 議事日程; 課題", note: "" },
+      { id: 1380, word: "unprecedented", isNew: true, meaning: "前例のない; 空前の", note: "" },
+      { id: 1383, word: "indispensable", isNew: false, meaning: "不可欠な", note: "⇔ dispensable" },
+      { id: 1384, word: "compulsory", isNew: false, meaning: "義務的な、強制的な", note: "⇔ voluntary ⇒ 1199" },
+      { id: 1401, word: "update", isNew: true, meaning: "を最新のものにする; アップデートする", note: "" },
+      { id: 1424, word: "underestimate", isNew: true, meaning: "(を)過小評価する", note: "⇔ overestimate" },
+      { id: 1462, word: "breakthrough", isNew: false, meaning: "大発見、飛躍的進歩", note: "" },
+      { id: 1486, word: "acute", isNew: false, meaning: "(痛み・感情などが)激しい; 急性の", note: "⇔ chronic 1198" },
+      { id: 1500, word: "loyal", isNew: false, meaning: "(~に)忠実な; 誠実な", note: "(to)" },
+      { id: 1541, word: "entrepreneur", isNew: true, meaning: "起業家、事業家", note: "" },
+      { id: 1552, word: "algorithm", isNew: true, meaning: "アルゴリズム; 問題解決の手順", note: "" },
+      { id: 1578, word: "paradigm", isNew: true, meaning: "理論的枠組み、パラダイム; 模範", note: "" },
+      { id: 1580, word: "authentic", isNew: false, meaning: "本物の; 信頼できる", note: "≒ genuine" },
+      { id: 1593, word: "pessimistic", isNew: false, meaning: "悲観的な", note: "⇔ optimistic → 882" },
+      { id: 1598, word: "explicit", isNew: false, meaning: "明白な; 率直な", note: "⇔ implicit ⇒ 1795" },
+      { id: 1601, word: "collaborate", isNew: true, meaning: "共同して働く; (~に)協力する", note: "(with)" },
+      { id: 1658, word: "archive", isNew: true, meaning: "記録文書、公文書; アーカイブ", note: "" },
+      { id: 1681, word: "masculine", isNew: false, meaning: "男らしい", note: "⇔ feminine ⇒ 1588" },
+      { id: 1684, word: "coherent", isNew: true, meaning: "一貫した、筋の通った; 結束した", note: "" },
+      { id: 1704, word: "verify", isNew: true, meaning: "の正しさを証明 [確認] する", note: "" },
+      { id: 1740, word: "entail", isNew: true, meaning: "を伴う、引き起こす; (...すること)を含む", note: "(doing)" },
+      { id: 1780, word: "intrinsic", isNew: true, meaning: "固有の、本質的な", note: "⇔ extrinsic" },
+      { id: 1795, word: "implicit", isNew: false, meaning: "暗黙の; 内在する", note: "⇔ explicit ⇒ 1598" },
+      { id: 1800, word: "ubiquitous", isNew: false, meaning: "至る所にある", note: "" },
+      { id: 1801, word: "deduce", isNew: true, meaning: "を推測する、演繹する", note: "" },
+      { id: 1839, word: "ascend", isNew: true, meaning: "(を)上がる", note: "⇔ descend ⇒ 1337" },
+      { id: 1868, word: "synthesis", isNew: false, meaning: "合成; 総合", note: "⇔ analysis → 363" },
+      { id: 1899, word: "mortal", isNew: false, meaning: "致命的な; 死すべき(運命の)", note: "⇔ immortal 不死の" },
+      { id: 1900, word: "zealous", isNew: false, meaning: "熱心な; 熱狂的な", note: "" },
+    ];
+
+    const STORAGE_KEY_WORDS = 'toshin1900_words_v1';
+    const STORAGE_KEY_STATS = 'toshin1900_stats_v2';
+    const STORAGE_KEY_ORDER = 'toshin1900_order_v1';
+    const STORAGE_KEY_CUSTOM_RANGE = 'toshin1900_custom_range_v1';
+
+    // Safe storage wrapper with in-memory fallback
+    const memoryStorage = new Map();
+    function safeStorageGet(key) {
+      try {
+        return window.localStorage.getItem(key);
+      } catch (_err) {
+        return memoryStorage.has(key) ? memoryStorage.get(key) : null;
+      }
+    }
+    function safeStorageSet(key, value) {
+      try {
+        window.localStorage.setItem(key, value);
+      } catch (_err) {
+        memoryStorage.set(key, value);
+      }
+    }
+
+    let words = loadWords();
+    let stats = loadStats(); // { [id]: { correct: number, wrong: number, streak: number, weak: boolean } }
+
+    let currentTab = 'quiz';
+    let direction = 'en-ja'; // 'en-ja' | 'ja-en'
+    let stageFilter = 'all';
+    let questionOrder = loadQuestionOrder(); // 'random' | 'sequential'
+    let customRange = loadCustomRange(); // { start: number, end: number }
+    let listStatusFilter = 'all'; // 'all' | 'mastered' | 'confirming' | 'unmastered'
+    let listRangeFilter = 'all';
+    let customQuizIds = null; // Set<number> | null
+
+    let queue = [];
+    let qIndex = 0;
+    let answered = false;
+    let wrongAdvanceTimer = null;
+    let wrongCountdownInterval = null;
+
+    let sessionCorrect = 0;
+    let sessionTotal = 0;
+    let streak = 0;
+    let elapsedSec = 0;
+
+    let fcIndex = 0;
+    let fcFlipped = false;
+
+    function normalizeWordItem(item, idx) {
+      const idNum = Number(item && item.id);
+      const wordStr = String((item && item.word) || '').trim();
+      const meaningStr = String((item && item.meaning) || '').trim();
+      return {
+        id: Number.isFinite(idNum) && idNum > 0 ? idNum : idx + 1,
+        word: wordStr,
+        isNew: Boolean(item && item.isNew),
+        meaning: meaningStr,
+        note: String((item && item.note) || '').trim(),
+      };
+    }
+
+    function loadWords() {
+      try {
+        const raw = safeStorageGet(STORAGE_KEY_WORDS);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) {
+            const cleaned = parsed.map(normalizeWordItem).filter(w => w.word && w.meaning);
+            if (cleaned.length >= 4) return cleaned;
+          }
+        }
+      } catch (err) {
+        console.warn('Failed to load words:', err);
+      }
+      return INITIAL_WORDS.map(normalizeWordItem);
+    }
+
+    function saveWords() {
+      safeStorageSet(STORAGE_KEY_WORDS, JSON.stringify(words));
+    }
+
+    function normalizeStatEntry(entry) {
+      return {
+        correct: Math.max(0, Number(entry && entry.correct) || 0),
+        wrong: Math.max(0, Number(entry && entry.wrong) || 0),
+        streak: Math.max(0, Number(entry && entry.streak) || 0),
+        weak: Boolean(entry && entry.weak),
+      };
+    }
+
+    function loadStats() {
+      try {
+        const raw = safeStorageGet(STORAGE_KEY_STATS);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') {
+            const out = {};
+            for (const [k, v] of Object.entries(parsed)) {
+              out[k] = normalizeStatEntry(v);
+            }
+            return out;
+          }
+        }
+      } catch (err) {
+        console.warn('Failed to load stats:', err);
+      }
+      return {};
+    }
+
+    function saveStats() {
+      safeStorageSet(STORAGE_KEY_STATS, JSON.stringify(stats));
+    }
+
+    function loadQuestionOrder() {
+      const saved = safeStorageGet(STORAGE_KEY_ORDER);
+      return saved === 'sequential' ? 'sequential' : 'random';
+    }
+
+    function saveQuestionOrder() {
+      safeStorageSet(STORAGE_KEY_ORDER, questionOrder);
+    }
+
+    function loadCustomRange() {
+      try {
+        const raw = safeStorageGet(STORAGE_KEY_CUSTOM_RANGE);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          const start = Math.max(1, Math.min(1900, Number(parsed.start) || 1));
+          const end = Math.max(start, Math.min(1900, Number(parsed.end) || 100));
+          return { start, end };
+        }
+      } catch (_err) {
+        // Fallback to default range
+      }
+      return { start: 1, end: 100 };
+    }
+
+    function saveCustomRange() {
+      safeStorageSet(STORAGE_KEY_CUSTOM_RANGE, JSON.stringify(customRange));
+    }
+
+    function syncOrderButtonsUI() {
+      const seqBtn = document.getElementById('order-sequential');
+      const rndBtn = document.getElementById('order-random');
+      const activeCls = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-white dark:bg-slate-900 text-rose-600 dark:text-rose-400 shadow-xs';
+      const inactiveCls = 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300';
+      seqBtn.className = questionOrder === 'sequential' ? activeCls : inactiveCls;
+      rndBtn.className = questionOrder === 'random' ? activeCls : inactiveCls;
+    }
+
+    function syncCustomRangeUI() {
+      const wrap = document.getElementById('custom-range-inputs');
+      wrap.classList.toggle('hidden', stageFilter !== 'custom');
+      document.getElementById('range-start').value = String(customRange.start);
+      document.getElementById('range-end').value = String(customRange.end);
+    }
+
+    function arrangePoolByOrder(pool) {
+      if (questionOrder === 'sequential') {
+        return pool.slice().sort((a, b) => a.id - b.id);
+      }
+      return shuffle(pool);
+    }
+
+    function shuffle(arr) {
+      const a = arr.slice();
+      for (let i = a.length - 1; i > 0; i -= 1) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const tmp = a[i];
+        a[i] = a[j];
+        a[j] = tmp;
+      }
+      return a;
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      const inner = document.getElementById('toast-inner');
+      inner.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(showToast._timer);
+      showToast._timer = setTimeout(() => {
+        el.classList.add('hidden');
+      }, 1600);
+    }
+
+    function speakEnglish(text) {
+      if (!text || typeof window.speechSynthesis === 'undefined' || typeof window.SpeechSynthesisUtterance === 'undefined') {
+        return;
+      }
+      try {
+        window.speechSynthesis.cancel();
+        const utter = new window.SpeechSynthesisUtterance(text);
+        utter.lang = 'en-US';
+        utter.rate = 0.98;
+        window.speechSynthesis.speak(utter);
+      } catch (_err) {
+        // Graceful fallback when speech synthesis is unavailable
+      }
+    }
+
+    // Mastery rules:
+    // streak === 0 -> 未習得
+    // streak === 1 -> 確認中
+    // streak >= 2  -> 習得
+    function getMasteryInfo(id) {
+      const s = normalizeStatEntry(stats[id]);
+      if (s.streak >= 2) {
+        return {
+          status: 'mastered',
+          streakCount: s.streak,
+          label: '習得',
+          cls: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300',
+        };
+      }
+      if (s.streak === 1) {
+        return {
+          status: 'confirming',
+          streakCount: 1,
+          label: '確認中',
+          cls: 'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300',
+        };
+      }
+      return {
+        status: 'unmastered',
+        streakCount: 0,
+        label: '未習得',
+        cls: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300',
+      };
+    }
+
+    function clearWrongTimers() {
+      if (wrongAdvanceTimer) {
+        clearTimeout(wrongAdvanceTimer);
+        wrongAdvanceTimer = null;
+      }
+      if (wrongCountdownInterval) {
+        clearInterval(wrongCountdownInterval);
+        wrongCountdownInterval = null;
+      }
+    }
+
+    function getStagePool() {
+      if (customQuizIds && customQuizIds.size > 0) {
+        return words.filter(w => customQuizIds.has(w.id));
+      }
+      if (stageFilter === 'all') return words.slice();
+      if (stageFilter === 'new') return words.filter(w => w.isNew);
+      if (stageFilter === 'weak') return words.filter(w => normalizeStatEntry(stats[w.id]).weak);
+      if (stageFilter === 'mastered' || stageFilter === 'confirming' || stageFilter === 'unmastered') {
+        return words.filter(w => getMasteryInfo(w.id).status === stageFilter);
+      }
+      if (stageFilter === 'custom') {
+        return words.filter(w => w.id >= customRange.start && w.id <= customRange.end);
+      }
+      const parts = stageFilter.split('-');
+      if (parts.length === 2) {
+        const min = Number(parts[0]);
+        const max = Number(parts[1]);
+        if (Number.isFinite(min) && Number.isFinite(max)) {
+          return words.filter(w => w.id >= min && w.id <= max);
+        }
+      }
+      return words.slice();
+    }
+
+    function rebuildQueue() {
+      clearWrongTimers();
+      let pool = getStagePool();
+      if (!pool.length) {
+        showToast('該当語がないため全収録語で出題します');
+        pool = words.slice();
+      }
+      queue = arrangePoolByOrder(pool);
+      qIndex = 0;
+      fcIndex = 0;
+      fcFlipped = false;
+      document.getElementById('pool-count').textContent = `${pool.length}語`;
+      renderQuestion();
+      renderFlashcard();
+    }
+
+    function renderQuestion() {
+      clearWrongTimers();
+      if (!queue.length) {
+        queue = arrangePoolByOrder(words);
+      }
+      if (qIndex >= queue.length) {
+        queue = arrangePoolByOrder(queue);
+        qIndex = 0;
+      }
+
+      const target = queue[qIndex];
+      answered = false;
+
+      document.getElementById('q-num').textContent = `No. ${target.id}`;
+      document.getElementById('q-new-badge').classList.toggle('hidden', !target.isNew);
+
+      const mInfo = getMasteryInfo(target.id);
+      const mBadge = document.getElementById('q-mastery-badge');
+      mBadge.textContent = `${mInfo.label} (連続${mInfo.streakCount})`;
+      mBadge.className = `px-2 py-0.5 rounded-md text-xs font-semibold ${mInfo.cls}`;
+
+      document.getElementById('q-counter').textContent = `${qIndex + 1} / ${queue.length}`;
+
+      const promptEl = document.getElementById('q-prompt');
+      const subEl = document.getElementById('q-subprompt');
+      if (direction === 'en-ja') {
+        promptEl.textContent = target.word;
+        subEl.textContent = '最も適切な日本語訳を選ぼう';
+      } else {
+        promptEl.textContent = target.meaning;
+        subEl.textContent = '該当する英単語を選ぼう';
+      }
+
+      const distractors = shuffle(words.filter(w => w.id !== target.id)).slice(0, 3);
+      const choices = shuffle([target, ...distractors]);
+
+      const grid = document.getElementById('choices-grid');
+      grid.innerHTML = '';
+
+      choices.forEach((choice, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'choice-btn text-left p-4 rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/60 hover:border-rose-400 dark:hover:border-rose-500 flex items-start gap-3';
+        btn.dataset.id = String(choice.id);
+
+        const badge = document.createElement('span');
+        badge.className = 'w-7 h-7 shrink-0 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 text-xs font-extrabold flex items-center justify-center';
+        badge.textContent = String(idx + 1);
+
+        const label = document.createElement('span');
+        label.className = 'font-bold text-sm sm:text-base leading-snug';
+        label.textContent = direction === 'en-ja' ? choice.meaning : choice.word;
+
+        btn.appendChild(badge);
+        btn.appendChild(label);
+        btn.addEventListener('click', () => handleAnswer(choice.id, btn));
+        grid.appendChild(btn);
+      });
+
+      document.getElementById('feedback-box').classList.add('hidden');
+
+      if (document.getElementById('auto-speak').checked && currentTab === 'quiz') {
+        speakEnglish(target.word);
+      }
+    }
+
+    function handleAnswer(selectedId, clickedBtn) {
+      if (answered) return;
+      answered = true;
+
+      const target = queue[qIndex];
+      const isCorrect = selectedId === target.id;
+      const entry = normalizeStatEntry(stats[target.id]);
+
+      sessionTotal += 1;
+
+      if (isCorrect) {
+        sessionCorrect += 1;
+        streak += 1;
+        entry.correct += 1;
+        entry.streak += 1;
+        if (entry.streak >= 2) entry.weak = false;
+        stats[target.id] = entry;
+        saveStats();
+        updateStatsUI();
+
+        const nextInfo = getMasteryInfo(target.id);
+        showToast(`正解！ ${target.word} → ${nextInfo.label}`);
+        nextQuestion();
+        return;
+      }
+
+      // Wrong answer: reset streak to 0 (back to 未習得)
+      streak = 0;
+      entry.wrong += 1;
+      entry.streak = 0;
+      entry.weak = true;
+      stats[target.id] = entry;
+      saveStats();
+      updateStatsUI();
+
+      const buttons = document.querySelectorAll('#choices-grid .choice-btn');
+      buttons.forEach(btn => {
+        btn.disabled = true;
+        const id = Number(btn.dataset.id);
+        if (id === target.id) {
+          btn.className = 'choice-btn text-left p-4 rounded-2xl border-2 border-emerald-500 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-950 dark:text-emerald-100 flex items-start gap-3';
+        } else if (btn === clickedBtn) {
+          btn.className = 'choice-btn text-left p-4 rounded-2xl border-2 border-rose-500 bg-rose-50 dark:bg-rose-950/60 text-rose-950 dark:text-rose-100 flex items-start gap-3';
+        }
+      });
+
+      const fbBox = document.getElementById('feedback-box');
+      document.getElementById('fb-verdict').textContent = '不正解（未習得に戻りました）';
+      document.getElementById('fb-word').textContent = `No.${target.id} ${target.word}`;
+      document.getElementById('fb-meaning').textContent = target.meaning;
+      document.getElementById('fb-note').textContent = target.note ? `参照・補足: ${target.note}` : '参照・補足: なし';
+      updateWeakButton(target.id);
+      fbBox.classList.remove('hidden');
+
+      speakEnglish(target.word);
+
+      // 2.0-second visible countdown before advancing
+      const delayMs = 2000;
+      const startAt = Date.now();
+      const countdownEl = document.getElementById('fb-countdown');
+      countdownEl.textContent = '2.0s後に次へ';
+
+      clearWrongTimers();
+      wrongCountdownInterval = setInterval(() => {
+        const rem = Math.max(0, (delayMs - (Date.now() - startAt)) / 1000);
+        countdownEl.textContent = `${rem.toFixed(1)}s後に次へ`;
+      }, 100);
+
+      wrongAdvanceTimer = setTimeout(() => {
+        nextQuestion();
+      }, delayMs);
+    }
+
+    function updateWeakButton(id) {
+      const btn = document.getElementById('btn-toggle-weak');
+      const isWeak = normalizeStatEntry(stats[id]).weak;
+      btn.textContent = isWeak ? '苦手解除' : '苦手登録';
+    }
+
+    function nextQuestion() {
+      clearWrongTimers();
+      qIndex += 1;
+      renderQuestion();
+    }
+
+    function updateStatsUI() {
+      let mastered = 0;
+      let confirming = 0;
+      for (const w of words) {
+        const status = getMasteryInfo(w.id).status;
+        if (status === 'mastered') mastered += 1;
+        else if (status === 'confirming') confirming += 1;
+      }
+
+      document.getElementById('stat-mastered').textContent = String(mastered);
+      document.getElementById('stat-confirming').textContent = String(confirming);
+      document.getElementById('stat-total').textContent = `/ ${words.length}`;
+
+      const acc = sessionTotal > 0 ? `${Math.round((sessionCorrect / sessionTotal) * 100)}%` : '--%';
+      document.getElementById('stat-accuracy').textContent = acc;
+      document.getElementById('stat-streak').textContent = `連続 ${streak}`;
+
+      const mm = String(Math.floor(elapsedSec / 60)).padStart(2, '0');
+      const ss = String(elapsedSec % 60).padStart(2, '0');
+      document.getElementById('stat-time').textContent = `${mm}:${ss}`;
+    }
+
+    function renderFlashcard() {
+      if (!queue.length) return;
+      const w = queue[fcIndex % queue.length];
+      const m = getMasteryInfo(w.id);
+      document.getElementById('fc-meta').textContent = `No. ${w.id}${w.isNew ? ' [新]' : ''} · ${m.label} (${(fcIndex % queue.length) + 1} / ${queue.length})`;
+      document.getElementById('fc-front').textContent = w.word;
+      document.getElementById('fc-meaning').textContent = w.meaning;
+      document.getElementById('fc-note').textContent = w.note || '';
+      document.getElementById('fc-back').classList.toggle('hidden', !fcFlipped);
+    }
+
+    function getFilteredWordList() {
+      const q = (document.getElementById('list-search').value || '').trim().toLowerCase();
+      let min = -Infinity;
+      let max = Infinity;
+      if (listRangeFilter !== 'all') {
+        const parts = listRangeFilter.split('-');
+        min = Number(parts[0]);
+        max = Number(parts[1]);
+      }
+
+      return words.filter(w => {
+        if (w.id < min || w.id > max) return false;
+        const m = getMasteryInfo(w.id);
+        if (listStatusFilter !== 'all' && m.status !== listStatusFilter) return false;
+        if (!q) return true;
+        return (
+          String(w.id).includes(q) ||
+          w.word.toLowerCase().includes(q) ||
+          w.meaning.toLowerCase().includes(q) ||
+          (w.note || '').toLowerCase().includes(q)
+        );
+      });
+    }
+
+    function renderWordList() {
+      const filtered = getFilteredWordList();
+      document.getElementById('list-count').textContent = `${filtered.length}件`;
+      const tbody = document.getElementById('list-tbody');
+      tbody.innerHTML = '';
+
+      filtered.slice(0, 400).forEach(w => {
+        const m = getMasteryInfo(w.id);
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-slate-50 dark:hover:bg-slate-800/50';
+
+        const tdNum = document.createElement('td');
+        tdNum.className = 'py-2.5 px-3 font-mono text-xs text-slate-500';
+        tdNum.textContent = String(w.id);
+
+        const tdWord = document.createElement('td');
+        tdWord.className = 'py-2.5 px-3 font-bold';
+        tdWord.innerHTML = `${escapeHtml(w.word)} ${w.isNew ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px]">新</span>' : ''}`;
+
+        const tdMeaning = document.createElement('td');
+        tdMeaning.className = 'py-2.5 px-3 text-xs';
+        tdMeaning.innerHTML = `${escapeHtml(w.meaning)} ${w.note ? `<span class="text-slate-400">(${escapeHtml(w.note)})</span>` : ''}`;
+
+        const tdStatus = document.createElement('td');
+        tdStatus.className = 'py-2.5 px-3 whitespace-nowrap';
+        tdStatus.innerHTML = `<span class="px-2 py-0.5 rounded text-[11px] font-semibold ${m.cls}">${escapeHtml(m.label)}</span> <span class="ml-1 text-[11px] font-mono text-slate-500">連続${m.streakCount}</span>`;
+
+        const tdActions = document.createElement('td');
+        tdActions.className = 'py-2.5 px-3 whitespace-nowrap space-x-1';
+
+        const speakBtn = document.createElement('button');
+        speakBtn.type = 'button';
+        speakBtn.className = 'text-xs px-2 py-1 rounded bg-slate-100 dark:bg-slate-800 hover:bg-slate-200';
+        speakBtn.textContent = '🔊';
+        speakBtn.addEventListener('click', () => speakEnglish(w.word));
+
+        const resetBtn = document.createElement('button');
+        resetBtn.type = 'button';
+        resetBtn.className = 'text-xs px-2 py-1 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-rose-600';
+        resetBtn.textContent = 'リセット';
+        resetBtn.addEventListener('click', () => resetWordProgress(w.id));
+
+        tdActions.appendChild(speakBtn);
+        tdActions.appendChild(resetBtn);
+
+        tr.appendChild(tdNum);
+        tr.appendChild(tdWord);
+        tr.appendChild(tdMeaning);
+        tr.appendChild(tdStatus);
+        tr.appendChild(tdActions);
+        tbody.appendChild(tr);
+      });
+    }
+
+    function resetWordProgress(id) {
+      stats[id] = { correct: 0, wrong: 0, streak: 0, weak: false };
+      saveStats();
+      updateStatsUI();
+      renderWordList();
+      if (queue[qIndex] && queue[qIndex].id === id) {
+        renderQuestion();
+      }
+      showToast(`No.${id} を未習得にリセットしました`);
+    }
+
+    function switchTab(tab) {
+      currentTab = tab;
+      ['quiz', 'flash', 'list', 'data'].forEach(t => {
+        document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tab);
+        const btn = document.getElementById(`tab-${t}`);
+        if (t === tab) {
+          btn.className = 'tab-btn px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold bg-rose-600 text-white shadow-sm';
+        } else {
+          btn.className = 'tab-btn px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white';
+        }
+      });
+      if (tab === 'list') renderWordList();
+      if (tab === 'flash') renderFlashcard();
+      if (tab === 'data') {
+        document.getElementById('json-textarea').value = JSON.stringify(words, null, 2);
+      }
+    }
+
+    // Event bindings
+    document.getElementById('tab-quiz').addEventListener('click', () => switchTab('quiz'));
+    document.getElementById('tab-flash').addEventListener('click', () => switchTab('flash'));
+    document.getElementById('tab-list').addEventListener('click', () => switchTab('list'));
+    document.getElementById('tab-data').addEventListener('click', () => switchTab('data'));
+
+    document.getElementById('stage-select').addEventListener('change', (e) => {
+      customQuizIds = null;
+      stageFilter = e.target.value;
+      syncCustomRangeUI();
+      rebuildQueue();
+    });
+
+    function applyCustomRange() {
+      const startInput = Number(document.getElementById('range-start').value);
+      const endInput = Number(document.getElementById('range-end').value);
+      let start = Number.isFinite(startInput) ? Math.max(1, Math.min(1900, Math.floor(startInput))) : 1;
+      let end = Number.isFinite(endInput) ? Math.max(1, Math.min(1900, Math.floor(endInput))) : 100;
+      if (start > end) {
+        const tmp = start;
+        start = end;
+        end = tmp;
+      }
+      customRange = { start, end };
+      customQuizIds = null;
+      stageFilter = 'custom';
+      saveCustomRange();
+      syncCustomRangeUI();
+      rebuildQueue();
+      showToast(`No.${start}〜${end} を適用しました`);
+    }
+
+    document.getElementById('btn-apply-range').addEventListener('click', applyCustomRange);
+    document.getElementById('range-start').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') applyCustomRange();
+    });
+    document.getElementById('range-end').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') applyCustomRange();
+    });
+
+    document.getElementById('order-sequential').addEventListener('click', () => {
+      questionOrder = 'sequential';
+      saveQuestionOrder();
+      syncOrderButtonsUI();
+      rebuildQueue();
+      showToast('順番通りに出題します');
+    });
+
+    document.getElementById('order-random').addEventListener('click', () => {
+      questionOrder = 'random';
+      saveQuestionOrder();
+      syncOrderButtonsUI();
+      rebuildQueue();
+      showToast('ランダムに出題します');
+    });
+
+    document.getElementById('list-range').addEventListener('change', (e) => {
+      listRangeFilter = e.target.value;
+      renderWordList();
+    });
+
+    document.querySelectorAll('.list-filter-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        listStatusFilter = btn.dataset.statusFilter;
+        document.querySelectorAll('.list-filter-btn').forEach(b => {
+          const active = b === btn;
+          b.className = active
+            ? 'list-filter-btn px-2.5 py-1.5 rounded-lg text-xs font-bold bg-white dark:bg-slate-900 text-rose-600 dark:text-rose-400'
+            : 'list-filter-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300';
+        });
+        renderWordList();
+      });
+    });
+
+    document.getElementById('btn-quiz-filtered-status').addEventListener('click', () => {
+      const matched = getFilteredWordList();
+      if (!matched.length) {
+        showToast('該当する単語がありません');
+        return;
+      }
+      customQuizIds = new Set(matched.map(w => w.id));
+      switchTab('quiz');
+      rebuildQueue();
+      showToast(`${matched.length}語で4択クイズを開始しました (${questionOrder === 'sequential' ? '順番通り' : 'ランダム'})`);
+    });
+
+    document.getElementById('dir-en-ja').addEventListener('click', () => {
+      direction = 'en-ja';
+      document.getElementById('dir-en-ja').className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-white dark:bg-slate-900 text-rose-600 dark:text-rose-400 shadow-xs';
+      document.getElementById('dir-ja-en').className = 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300';
+      renderQuestion();
+    });
+
+    document.getElementById('dir-ja-en').addEventListener('click', () => {
+      direction = 'ja-en';
+      document.getElementById('dir-ja-en').className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-white dark:bg-slate-900 text-rose-600 dark:text-rose-400 shadow-xs';
+      document.getElementById('dir-en-ja').className = 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300';
+      renderQuestion();
+    });
+
+    document.getElementById('btn-restart-stage').addEventListener('click', rebuildQueue);
+    document.getElementById('btn-speak').addEventListener('click', () => {
+      if (queue[qIndex]) speakEnglish(queue[qIndex].word);
+    });
+    document.getElementById('btn-next').addEventListener('click', nextQuestion);
+
+    document.getElementById('btn-toggle-weak').addEventListener('click', () => {
+      const target = queue[qIndex];
+      if (!target) return;
+      const entry = normalizeStatEntry(stats[target.id]);
+      entry.weak = !entry.weak;
+      stats[target.id] = entry;
+      saveStats();
+      updateWeakButton(target.id);
+      showToast(entry.weak ? '苦手に登録しました' : '苦手を解除しました');
+    });
+
+    document.getElementById('btn-reset-progress').addEventListener('click', () => {
+      clearWrongTimers();
+      stats = {};
+      sessionCorrect = 0;
+      sessionTotal = 0;
+      streak = 0;
+      elapsedSec = 0;
+      saveStats();
+      updateStatsUI();
+      renderQuestion();
+      renderWordList();
+      showToast('学習記録をリセットしました');
+    });
+
+    // Flashcard events
+    document.getElementById('fc-card').addEventListener('click', () => {
+      fcFlipped = !fcFlipped;
+      renderFlashcard();
+    });
+    document.getElementById('fc-speak').addEventListener('click', () => {
+      if (queue[fcIndex % queue.length]) speakEnglish(queue[fcIndex % queue.length].word);
+    });
+    document.getElementById('fc-prev').addEventListener('click', () => {
+      fcIndex = (fcIndex - 1 + queue.length) % queue.length;
+      fcFlipped = false;
+      renderFlashcard();
+    });
+    document.getElementById('fc-next').addEventListener('click', () => {
+      fcIndex = (fcIndex + 1) % queue.length;
+      fcFlipped = false;
+      renderFlashcard();
+    });
+    document.getElementById('fc-mark-mastered').addEventListener('click', () => {
+      const w = queue[fcIndex % queue.length];
+      if (!w) return;
+      stats[w.id] = { correct: 2, wrong: 0, streak: 2, weak: false };
+      saveStats();
+      updateStatsUI();
+      renderFlashcard();
+      showToast(`No.${w.id} ${w.word} を習得済みにしました`);
+    });
+
+    // Search
+    document.getElementById('list-search').addEventListener('input', renderWordList);
+
+    // JSON Import / Export
+    document.getElementById('btn-export-json').addEventListener('click', () => {
+      const text = JSON.stringify(words, null, 2);
+      const ta = document.getElementById('json-textarea');
+      ta.value = text;
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('JSONをクリップボードにコピーしました');
+      } catch (_err) {
+        showToast('JSONを表示しました');
+      }
+    });
+
+    document.getElementById('btn-import-json').addEventListener('click', () => {
+      try {
+        const parsed = JSON.parse(document.getElementById('json-textarea').value);
+        if (!Array.isArray(parsed)) {
+          showToast('配列形式のJSONを指定してください');
+          return;
+        }
+        const cleaned = parsed.map(normalizeWordItem).filter(w => w.word && w.meaning);
+        if (cleaned.length < 4) {
+          showToast('4語以上の有効な単語データが必要です');
+          return;
+        }
+        words = cleaned;
+        customQuizIds = null;
+        saveWords();
+        rebuildQueue();
+        updateStatsUI();
+        renderWordList();
+        showToast(`${words.length}語を反映しました`);
+      } catch (_err) {
+        showToast('JSONの形式が正しくありません');
+      }
+    });
+
+    // Keyboard shortcuts: 1-4 to answer, R to replay audio, Enter/Space to advance when waiting
+    document.addEventListener('keydown', (e) => {
+      if (currentTab !== 'quiz') return;
+      const active = document.activeElement;
+      if (active && ['INPUT', 'TEXTAREA', 'SELECT'].includes(active.tagName)) return;
+
+      if (['1', '2', '3', '4'].includes(e.key) && !answered) {
+        const idx = Number(e.key) - 1;
+        const btns = document.querySelectorAll('#choices-grid .choice-btn');
+        if (btns[idx]) btns[idx].click();
+      } else if ((e.key === 'Enter' || e.key === ' ') && answered) {
+        e.preventDefault();
+        nextQuestion();
+      } else if (e.key.toLowerCase() === 'r') {
+        if (queue[qIndex]) speakEnglish(queue[qIndex].word);
+      }
+    });
+
+    // Timer
+    setInterval(() => {
+      elapsedSec += 1;
+      updateStatsUI();
+    }, 1000);
+
+    // Boot
+    syncOrderButtonsUI();
+    syncCustomRangeUI();
+    updateStatsUI();
+    rebuildQueue();
+  </script>
+</body>
+</html>
